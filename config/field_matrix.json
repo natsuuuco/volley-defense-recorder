@@ -1,0 +1,593 @@
+{
+ "version": "0.4.0-provisional",
+ "note": "action_typeごとの項目定義。フォーム表示・サーバー検証・DB書込みがこの表から動く。reception/set/returnは暫定。対象選手＝本定義で記録する選手（1名）。toucher の値 subject は対象選手を指す。背番号は試合ごとの設定で持つ（matches テーブルの subject_no）。",
+ "display_order": [
+  "spiker",
+  "attack_tempo",
+  "attack_type",
+  "attack_course",
+  "dig_touch_quality",
+  "cover_block_count",
+  "cover_ready",
+  "cover_status",
+  "toucher",
+  "next_toucher",
+  "is_setter_absent",
+  "evaluation",
+  "result",
+  "ball_trajectory",
+  "review_flag",
+  "notes"
+ ],
+ "display_order_note": "入力フォームの表示順。fields 配列の順（DB の列順。v_stats の列順でもある）とは別に管理する（列順は変えない）。配列に無い項目は末尾",
+ "conditional_rules": [
+  {
+   "if": {
+    "action_type": "cover",
+    "result": "point"
+   },
+   "set": {
+    "ball_trajectory": "none"
+   },
+   "note": "result=point（相手コートに決まった・ブロックアウトを含む）の cover は ball_trajectory を none に固定（自動）"
+  }
+ ],
+ "rule_legend": {
+  "R": "必須入力(◎)",
+  "O": "条件付き(○)",
+  "N": "none固定(自動)",
+  "-": "空欄(対象外)",
+  "AUTO": "自動算出",
+  "F:値": "固定値(自動)"
+ },
+ "types": [
+  {
+   "name": "dig",
+   "label": "dig（相手攻撃へのレシーブ）",
+   "start_hint": "START＝相手アタッカーのインパクト時点の対象選手の位置（video_timestampも同時点）"
+  },
+  {
+   "name": "cover",
+   "label": "cover（ブロックカバー）",
+   "start_hint": "START＝味方アタッカーのインパクト時点の対象選手の位置（video_timestampも同時点）"
+  },
+  {
+   "name": "reception",
+   "label": "reception（サーブレシーブ）",
+   "start_hint": "START＝相手サーバーのインパクト時点の対象選手の位置（video_timestampも同時点）"
+  },
+  {
+   "name": "set",
+   "label": "set（2本目のトス・繋ぎ）",
+   "start_hint": "START＝直前の味方の接触（1本目のレシーブ/ディグ）のインパクト時点の対象選手の位置（video_timestampも同時点）。TOUCH＝対象選手が触球した瞬間"
+  },
+  {
+   "name": "return",
+   "label": "return（3本目の返球）",
+   "start_hint": "START＝直前の味方の接触（通常2本目）のインパクト時点の対象選手の位置（video_timestampも同時点）。TOUCH＝対象選手が触球した瞬間"
+  }
+ ],
+ "positions": {
+  "start": {
+   "dig": "R",
+   "cover": "R",
+   "reception": "R",
+   "set": "R",
+   "return": "R"
+  },
+  "touch": {
+   "dig": "O",
+   "cover": "O",
+   "reception": "O",
+   "set": "R",
+   "return": "R"
+  },
+  "land": {
+   "dig": "O",
+   "cover": "O",
+   "reception": "O",
+   "set": "-",
+   "return": "-"
+  }
+ },
+ "position_notes": {
+  "touch": "○＝toucherがsubjectのとき必須。subject以外(teammate/none)なら none で確定",
+  "land": "○＝対象選手が触れなかった／触球後に次の選手が触れず落下した場合。該当なしは none で確定。対象選手が触球し、next_toucher が背番号の場合は none を自動入力（未入力のときのみ）。reception もノータッチのときは記録する（「=」のコート内外の判定に必要）。cover で result=point（相手コートへの落下、ブロックアウトを含む）の行は land を記録しない（空欄＝対象外）。映像から確認できない場合も空欄（未確認）"
+ },
+ "fields": [
+  {
+   "name": "spiker",
+   "label": "spiker（背番号）",
+   "kind": "int",
+   "min": 0,
+   "max": 99,
+   "hint": "dig＝相手攻撃者 / cover＝味方攻撃者",
+   "rules": {
+    "dig": "R",
+    "cover": "R",
+    "reception": "-",
+    "set": "-",
+    "return": "-"
+   }
+  },
+  {
+   "name": "attack_tempo",
+   "label": "attack_tempo",
+   "kind": "enum",
+   "values": [
+    "quick",
+    "other",
+    "none"
+   ],
+   "keys": "q w d",
+   "hint": "quick＝アタッカーが、セッターのトス（ボールがセッターの手を離れる）より前に踏み切って跳ぶ攻撃（映像と実況解説で確認。ポジションでは定義しない） / other＝quick以外の攻撃 / none＝判定不能（トスや踏み切りが映像で確認できない。集計では別層）。分析では quick／other の2値で扱う",
+   "rules": {
+    "dig": "N",
+    "cover": "R",
+    "reception": "-",
+    "set": "-",
+    "return": "-"
+   }
+  },
+  {
+   "name": "attack_type",
+   "label": "attack_type",
+   "kind": "enum",
+   "values": [
+    "spike",
+    "feint",
+    "off_speed",
+    "chance_ball",
+    "none"
+   ],
+   "hint": "spike / feint / off_speed＝攻撃の打ち方、chance_ball＝球の種類（打ち方の区分とは別の軸。記録上は攻撃の種類として扱う）。攻撃者の位置（後衛等）は記録しないため専用の値は持たない",
+   "rules": {
+    "dig": "R",
+    "cover": "N",
+    "reception": "-",
+    "set": "-",
+    "return": "-"
+   }
+  },
+  {
+   "name": "attack_course",
+   "label": "attack_course",
+   "kind": "enum",
+   "values": [
+    "straight",
+    "cross",
+    "none"
+   ],
+   "hint": "スパイカーからストレート方向へ抜ける＝straight / 対角方向＝cross（ブロックがストレートを締めてクロスが中央寄りに見える場合もcross）/ 中央で方向性が明確でない＝無理に決めずnone",
+   "rules": {
+    "dig": "R",
+    "cover": "N",
+    "reception": "-",
+    "set": "-",
+    "return": "-"
+   }
+  },
+  {
+   "name": "dig_touch_quality",
+   "label": "dig_touch_quality",
+   "kind": "enum",
+   "values": [
+    "none",
+    "block_touch",
+    "block_touch_slowed",
+    "unclear"
+   ],
+   "hint": "none＝味方ブロック接触なし / block_touch＝接触あり・勢い減衰なし / block_touch_slowed＝接触で勢いが明確に弱まった / unclear＝スロー再生・実況でも確認できない（ラリーが続きリプレイがない場合を含む）。推測で他の値にせず、集計では別層として扱う",
+   "rules": {
+    "dig": "R",
+    "cover": "N",
+    "reception": "-",
+    "set": "-",
+    "return": "-"
+   }
+  },
+  {
+   "name": "cover_block_count",
+   "label": "cover_block_count",
+   "kind": "enum",
+   "values": [
+    "1",
+    "2",
+    "3",
+    "none"
+   ],
+   "keys": "1 2 3 0",
+   "hint": "味方の攻撃に対する相手のブロック枚数（1 / 2 / 3） / none＝ブロックなし（dig は none 固定。自動）",
+   "rules": {
+    "dig": "N",
+    "cover": "R",
+    "reception": "-",
+    "set": "-",
+    "return": "-"
+   }
+  },
+  {
+   "name": "ball_trajectory",
+   "label": "ball_trajectory",
+   "kind": "enum",
+   "values": [
+    "net_front",
+    "back_zone",
+    "none"
+   ],
+   "rules": {
+    "dig": "N",
+    "cover": "R",
+    "reception": "-",
+    "set": "-",
+    "return": "-"
+   },
+   "hint": "net_front＝ブロック等に当たってネット前方向へ落ちるボール（勢いが落ちてネット際に落ちるものを含む） / back_zone＝後方へ抜けるボール / none＝軌道分類不要／ブロックに接触せず直接アウト／result=point（相手コートに決まった・ブロックアウトを含む）は none 固定（自動） / 味方が処理した後の動きは反映しない（ブロック反発の方向を記録し、判別できなければ none。処理の経緯は notes）"
+  },
+  {
+   "name": "cover_ready",
+   "label": "cover_ready",
+   "kind": "enum",
+   "values": [
+    "ready",
+    "moving",
+    "none"
+   ],
+   "hint": "ready＝所定位置に到達して停止し、インパクト時点まで維持 / moving＝インパクト時点でも移動中（歩いている場合を含む）/ none＝dig 行の固定値（cover では欠番。記録しない）。判定時点は味方攻撃のインパクト時点。判断に迷う場合は moving",
+   "rules": {
+    "dig": "N",
+    "cover": "R",
+    "reception": "-",
+    "set": "-",
+    "return": "-"
+   }
+  },
+  {
+   "name": "cover_status",
+   "label": "cover_status（自動）",
+   "kind": "enum",
+   "values": [
+    "actual",
+    "prepared_only",
+    "none"
+   ],
+   "hint": "actual＝カバーが実際に発生し対象選手がボールに触った / prepared_only＝位置取り・準備はしたが実際のカバーは発生しなかった / none＝カバー対象外。自動: cover_ready=none→none / ready・moving かつ toucher=subject→actual / それ以外→prepared_only",
+   "rules": {
+    "dig": "N",
+    "cover": "AUTO",
+    "reception": "-",
+    "set": "-",
+    "return": "-"
+   }
+  },
+  {
+   "name": "toucher",
+   "label": "toucher",
+   "kind": "enum",
+   "values": [
+    "subject",
+    "teammate",
+    "unclear",
+    "none"
+   ],
+   "hint": "subject＝対象選手が触球 / teammate＝味方が処理 / unclear＝確定できない / none＝誰も触れず落下",
+   "rules": {
+    "dig": "R",
+    "cover": "R",
+    "reception": "R",
+    "set": "F:subject",
+    "return": "F:subject"
+   }
+  },
+  {
+   "name": "next_toucher",
+   "label": "next_toucher（次の接触者）",
+   "kind": "int_or_none",
+   "min": 0,
+   "max": 99,
+   "hint": "起点後、対象選手以外で最初に触れた同チームの選手の背番号。対象選手が触球した場合は、その次に触れた同チームの選手（setではアタッカー）。toucher=teammate の場合は、処理した味方の背番号。誰も触れない（落下／相手コートへ返球）ならnone",
+   "rules": {
+    "dig": "R",
+    "cover": "R",
+    "reception": "R",
+    "set": "R",
+    "return": "-"
+   }
+  },
+  {
+   "name": "is_setter_absent",
+   "label": "is_setter_absent",
+   "kind": "enum",
+   "values": [
+    "true",
+    "false"
+   ],
+   "hint": "true＝セッターがコートにいない（例: サーブ時に、セッターがオポジットと交代する一時的なローテ）/ false＝セッターがコートにいる。セッターがいるのに返せなかったのか、いないため別の選手がトスを上げたのかを区別する分析軸（評価補正には使わない）",
+   "rules": {
+    "dig": "R",
+    "cover": "R",
+    "reception": "R",
+    "set": "-",
+    "return": "-"
+   },
+   "labels": {
+    "true": "true（セッター不在）",
+    "false": "false（セッターあり）"
+   }
+  },
+  {
+   "name": "evaluation",
+   "label": "evaluation",
+   "kind": "enum",
+   "values": [
+    "#",
+    "+",
+    "-",
+    "/",
+    "=",
+    "none"
+   ],
+   "hint": "prepared_only等、実際の結果を評価しない場合はnone。ノータッチでの「=」は、ボールがコート内に落下した場合のみ（dig/reception）。コート外・観客席へ出た場合はnone（落下位置はlandに記録。観客席はland=none）",
+   "rules": {
+    "dig": "R",
+    "cover": "R",
+    "reception": "R",
+    "set": "R",
+    "return": "-"
+   }
+  },
+  {
+   "name": "result",
+   "label": "result",
+   "kind": "enum",
+   "values": [
+    "point",
+    "lost",
+    "rally"
+   ],
+   "rules": {
+    "dig": "R",
+    "cover": "R",
+    "reception": "R",
+    "set": "R",
+    "return": "R"
+   },
+   "hint": "その行動の直後にラリーが決着したか。point＝自チームの得点で決着（例: 対象選手の返球が相手コートに落下）/ lost＝失点で決着（自コートへの落下、コート外、ネット等）/ rally＝決着せずラリーが続く（味方が処理して続く場合、相手コートへ返って続く場合を含む）。ラリー全体の勝敗ではない。対象選手の触球後、次の同チームの接触でラリーが決着した場合（コート外・ネット・自コートへの落下、または相手コートへ直接決まった場合）も、その決着（point / lost）とする。次の接触が成功してラリーが続く場合は rally とする"
+  },
+  {
+   "name": "review_flag",
+   "label": "review_flag",
+   "kind": "enum",
+   "values": [
+    "none",
+    "recheck",
+    "support",
+    "airborne",
+    "uncertain"
+   ],
+   "default": "none",
+   "hint": "support＝床の支持位置(手・膝・体幹)で記録 / airborne＝接触の瞬間に空中（踏切位置を記録）/ uncertain＝位置を確定できず空欄 / recheck＝要再確認。none以外はnotesにも理由を記載。※到達可能性・責務はreview_flagに含めず、notesのタグで記録",
+   "rules": {
+    "dig": "R",
+    "cover": "R",
+    "reception": "R",
+    "set": "R",
+    "return": "R"
+   }
+  },
+  {
+   "name": "notes",
+   "label": "notes",
+   "kind": "text",
+   "rules": {
+    "dig": "O",
+    "cover": "O",
+    "reception": "O",
+    "set": "O",
+    "return": "O"
+   },
+   "hint": "確認した事実と推測を分けて記述。責務タグ（toucher=noneかつコート内落下の行のみ）: [resp:self] / [resp:teammate]＋近い味方の背番号 / [resp:shared]（お見合い）。タグなし＝未判定。範囲外: [unreachable:stands]。ダイレクト攻撃（自チームの乱れから直接返ったボールへの相手攻撃）: [direct]"
+  }
+ ],
+ "position_basis": [
+  "基準点は「身体の基準位置」であり、ボール接触点ではない（単眼画像ではボールの高さが不明で床へ投影できないため）。",
+  "1) 通常の立位・移動中: 両足の接地位置の中点。足が大きく開く場面は2点クリック（Shift+クリック2回）で中点を取る。",
+  "2) 片足のみ接地: その足の接地面の中心。",
+  "3) 接触の瞬間に足が基準にならない（パンケーキ・ダイブ・スライディング等）: 床に接している身体の支持位置（手・膝・体幹）→ review_flag=support、notesに記載。",
+  "4) 接触の瞬間に空中: 接触前の最後の接地点（踏切位置）→ review_flag=airborne、notesに記載。接触後の着地点は使わない。",
+  "5) 判定可能なフレームを探してもなお確認できない: 推測せず位置を空欄にして review_flag=uncertain。",
+  "6) 画像上で確認できる範囲の代表点を記録するもので、実測値の精度は主張しない（1px≒床上の距離は画面に表示）。",
+  "起点: start_posは「直前の接触のインパクト時点」の対象選手の位置。video_timestampも同時点。"
+ ],
+ "recording_policy": [
+  "対象選手が触球した場合は全件記録する。",
+  "記録するラリーは、対象選手が関与したラリーのみとする（全ラリーは記録しない）。関与したラリーの割合は、セットの最終得点から求めた総ラリー数との比で求められる。",
+  "dig / reception: ノータッチの場合は、ボールの落下位置（または弾かれた位置）が、対象選手のインパクト時点のゾーンまたは隣接ゾーン（斜めを含む8近傍）のとき記録する。自チームの接触後にコート外へ出た場合は、最も近いゾーンに属するものとして扱う。",
+  "相手の攻撃・サーブが、自チームの誰にも触れずに直接コート外へ出た場合（相手のアタックエラー、サービスエラー）は、守備の機会が発生していないため記録しない。イン・アウトの判定が困難な場合は公式の判定に従い、映像で確認できなければ記録して review_flag=recheck とする。",
+  "cover: 味方の攻撃がブロックに触れずに直接アウトになった場合も、対象選手が明確にカバー位置に入っていれば、prepared_only として記録する（ball_trajectory=none。land は座標が取れれば記録、取れなければ空欄）。[unreachable:stands] は付けない。dig / reception の「直接アウトは記録しない」規則は適用しない。",
+  "足切りの範囲は、分析で使う距離の閾値以上にする。8近傍は、開始位置から半径3m以内（ゾーンは幅3m×奥行4.5m）の落下点を必ず含む。3mを超える閾値が必要になった場合は拡張する。",
+  "足切り（8近傍）は dig / reception のノータッチにのみ適用し、cover には適用しない。",
+  "自チームのレセプション／ディグの乱れから直接相手コートへ返ったボールに対する相手のダイレクト攻撃も、通常の基準で記録し、notesに [direct] を付ける。集計では別層として扱う。",
+  "責務の判定はevaluationに混ぜず、notesのタグで記録する（タグなし＝未判定）。",
+  "cover の記録対象: 味方の攻撃（ツーアタック・ダイレクトアタックを含む）のインパクト時点で、対象選手が cover_ready=ready または moving の場合（レセプション・ディグ直後の移動中を含む）。ボールの落下位置、処理した選手（対象選手／味方／ノータッチ）には依存しない。",
+  "cover の記録しない場合: 直前のプレーで体勢が崩れ、インパクト時点でも移動を始めていない場合、または味方の攻撃に反応していない場合。cover では cover_ready=none は欠番（記録しない。none は dig 行の固定値としてのみ使う）。判断に迷う場合は moving として記録し、notes に事実を残す。",
+  "cover の指標は「カバーに入った場合の準備の質」（ready / moving の割合、位置、移動距離）であり、カバーに入る確率は算出しない（記録しない行があるため）。",
+  "cover の land は、ボールが自コート側またはコート外に落下し、座標が取れれば記録する（主な対象は result=lost の落球。対象選手または味方が触れて落下した場合も同じ）。相手コートに落下して result=point の行（ブロックアウトを含む）は記録しない。ブロックアウトの座標は取らない（座標取得の作業負担に対し、分析での用途が乏しいため）。記録した land は、分析時に start との距離で絞り込む。足切りには使わない。",
+  "land の3状態: 値あり＝記録できた / none＝定義上の該当なし（触球後に次の選手が触球した場合、観客席など）/ 空欄＝映像から確認できなかった（未確認）。cover で result=point かつ land が空欄の行は「対象外」であり、未確認ではない。",
+  "land が映像から確認できない場合（フレーム外など）: x / y は空欄。コート外が確認できれば zone / sub は none、area は確認できた方向とする。ext は距離の区分を映像から言える場合のみ入力し、言えなければ空欄とする。notes に「フレーム外」と事実を残す。",
+  "ball_trajectory は、result=point の行では none 固定（自動）。ブロックアウトか否かの区別は記録しない。"
+ ],
+ "columns": [
+  {
+   "name": "match_id",
+   "label": "試合ID",
+   "definition": "大会略号＋試合日で一意（例: SAMPLE-20260108）"
+  },
+  {
+   "name": "season",
+   "label": "シーズン",
+   "definition": "例: 2026-27"
+  },
+  {
+   "name": "team",
+   "label": "チーム",
+   "definition": "自チーム（チーム識別子。例: example_team）"
+  },
+  {
+   "name": "opponent",
+   "label": "対戦相手",
+   "definition": "大会公式表記に合わせる"
+  },
+  {
+   "name": "date",
+   "label": "対戦日",
+   "definition": "YYYY-MM-DD"
+  },
+  {
+   "name": "set",
+   "label": "セット",
+   "definition": "1〜5"
+  },
+  {
+   "name": "score_us",
+   "label": "自チーム得点",
+   "definition": "当該プレー時点の自チーム得点"
+  },
+  {
+   "name": "score_them",
+   "label": "相手チーム得点",
+   "definition": "当該プレー時点の相手得点"
+  },
+  {
+   "name": "action_type",
+   "label": "プレー種類",
+   "definition": "dig / cover / reception / set / return。1レコード＝1つの分析対象行動"
+  },
+  {
+   "name": "video_timestamp",
+   "label": "映像時刻",
+   "definition": "STARTの起点（インパクト時点）の映像時刻。H:MM:SS"
+  },
+  {
+   "name": "rally_seq",
+   "label": "ラリー番号",
+   "definition": "試合内で、対象選手が関与して記録したラリーの連番（セットをまたぐ。各試合の最初のラリーを 1 とする）。同一ラリーの複数レコードは同じ番号。記録していないラリーは数えない（欠番なし）。実ラリーは (set, score_us+score_them) で識別できる"
+  },
+  {
+   "name": "start_pos_x / y",
+   "label": "開始位置の座標",
+   "definition": "起点時点の対象選手の位置。0〜1、1.0=9m。座標が正で、Zone/Subはこの座標から算出"
+  },
+  {
+   "name": "start_pos_zone / sub",
+   "label": "開始位置Zone/Sub",
+   "definition": "座標から自動算出（Zone 1〜6、Sub 1〜9）"
+  },
+  {
+   "name": "touch_pos_x / y",
+   "label": "触球位置の座標",
+   "definition": "対象選手が実際に触球した位置。触球しなければ空欄"
+  },
+  {
+   "name": "touch_pos_zone / sub",
+   "label": "触球位置Zone/Sub",
+   "definition": "触球しなければnone。コート外はnone"
+  },
+  {
+   "name": "touch_pos_area",
+   "label": "触球位置の区分",
+   "definition": "court / outside_left / outside_right / outside_back / outside_front / outside_corner / none"
+  },
+  {
+   "name": "touch_pos_ext",
+   "label": "触球位置の外側レベル",
+   "definition": "コート外のみ。自コート矩形からの最短距離の区分（level1 ≦ 1m、level2 ≦ 3m、level3 それ以上。閾値は設定で変更可）。実測mではない"
+  },
+  {
+   "name": "ball_land_x / y",
+   "label": "落下位置の座標",
+   "definition": "次の選手が触れずに最終的に落下・場外となった位置"
+  },
+  {
+   "name": "ball_land_zone / sub",
+   "label": "落下位置Zone/Sub",
+   "definition": "コート外・通常の成功プレーはnone"
+  },
+  {
+   "name": "ball_land_area",
+   "label": "落下位置の区分",
+   "definition": "touch_pos_area と同じ区分"
+  },
+  {
+   "name": "ball_land_ext",
+   "label": "落下位置の外側レベル",
+   "definition": "touch_pos_ext と同じ区分"
+  }
+ ],
+ "rules": [
+  {
+   "title": "cover_ready=ready",
+   "text": "現在ラリーの対象攻撃に対し、カバー位置への移動・位置調整が確認でき、所定位置に到達して足を止め、インパクト時点まで維持している。"
+  },
+  {
+   "title": "cover_ready=moving",
+   "text": "カバー位置へ向かって移動・調整しているが、インパクト時点で到達完了していない（スパイク時点でも歩いている場合を含む）。"
+  },
+  {
+   "title": "cover_ready の判定除外",
+   "text": "単にカバー可能な位置にいるだけでは ready としない。前ラリーの位置取りや、他選手が同じエリアにいることだけを根拠にしない。"
+  },
+  {
+   "title": "cover_ready × cover_status",
+   "text": "ready＋actual＝待機→実際に触球 / ready＋prepared_only＝待機→ボールは来なかった、または他選手が処理 / moving＋prepared_only＝移動中→実際の触球なし / none＋none＝カバーなし（cover では欠番。記録しない）"
+  },
+  {
+   "title": "attack_tempo の定義",
+   "text": "quick＝アタッカーが、セッターのトス（ボールがセッターの手を離れる）より前に踏み切って跳ぶ攻撃。映像と実況解説で確認する。ポジション（MB等）では定義しない。quick を打つ選手が MB に偏る場合、「クイック」と「MBの攻撃」は分離できない（集計では交絡に注意）。other＝quick 以外の攻撃。none＝判定不能（トスや踏み切りが映像で確認できない場合。集計では別層として扱い、推測で他の値にしない）。dig は none 固定。保存値は quick / other / none で、分析でも quick／other の2値で扱う。"
+  },
+  {
+   "title": "prepared_only",
+   "text": "カバー準備は完了したが、ブロックアウト等により対象選手の実際のカバー機会が発生しなかった場合。ブロックに当たらなかった攻撃でも、スパイク時点で対象選手が明確にカバー位置に入っていれば prepared_only として記録する。"
+  },
+  {
+   "title": "cover の evaluation=none",
+   "text": "prepared_only 等、実際の結果を評価できない場合は none。位置取りの良否は cover_ready、位置、land で評価する。"
+  },
+  {
+   "title": "dig と cover の区別",
+   "text": "相手攻撃に備えて通常の守備位置にいる→dig / 味方攻撃に合わせてブロックリバウンドに備える（後衛を含む）→cover。実際にブロックに当たらなくても cover として記録できる。"
+  },
+  {
+   "title": "touch と land の関係（更新版）",
+   "text": "touch_pos は対象選手の実際の触球位置、ball_land は次の選手が触れずに落下・場外となった最終到達位置。対象選手が触球→次の選手が触球なら land は none。対象選手が触球→誰も次に触れず落下・場外なら touch と land の両方を記録。対象選手が触れなければ touch は none で、land に到達位置を記録する。"
+  },
+  {
+   "title": "コート外位置",
+   "text": "area でコート外方向を記録し、標準の Zone/Sub には混在させない（コート外なら Zone/Sub は none）。ext は自コート矩形からの最短距離の区分。"
+  },
+  {
+   "title": "同一ラリー",
+   "text": "同じラリー内で異なる守備行動が発生した場合は別レコードとし、rally_seq を同一値で関連付ける。"
+  },
+  {
+   "title": "公式記録との差異",
+   "text": "映像で確認できた事実と推測を分け、公式側の誤りと断定しない。"
+  },
+  {
+   "title": "unclear の使用",
+   "text": "スロー再生・実況でも客観的に判定できない場合のみ使用する。ラリーが続いてリプレイがなく、コートサイドの画角で判別できない場合も unclear とし、推測で他の値にしない。集計では別層として扱う。"
+  },
+  {
+   "title": "責務判定の観点",
+   "text": "落下地点だけでなく、インパクト時点の選手配置から、そのボールを誰が対応する範囲だったかを見る。観点: ①対象選手のインパクト時の位置 ②落下地点 ③ボールのコース ④ボール速度・到達時間 ⑤他選手の位置 ⑥他選手の初動。"
+  },
+  {
+   "title": "set の定義",
+   "text": "video_timestamp＝直前の味方の接触のインパクト時点 / start_pos＝同時点の対象選手の位置 / touch_pos＝対象選手が実際にトスした位置（コート外は area / ext）/ evaluation＝セットによって残された攻撃選択肢を基準に評価。最小限の記録とし、詳細分類は notes へ。"
+  },
+  {
+   "title": "rally_seq の整合性",
+   "text": "同一 rally_seq 内で set と score が一致する。(set, score_us+score_them) と rally_seq が1対1に対応する。rally_seq の昇順で score が後退しない。欠番がない。各試合の最初が 1。確認は python src/check_data.py（試合を絞る場合は --match ID、id が N 以降の行に絞る場合は --from-id N）、振り直しは python src/renumber_rally_seq.py --match ID --start 1。"
+  }
+ ]
+}

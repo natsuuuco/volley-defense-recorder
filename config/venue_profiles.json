@@ -1,0 +1,19 @@
+{
+ "example_venue": {
+  "label": "サンプル会場",
+  "free_rgb": [
+   54,
+   66,
+   130
+  ],
+  "free_tol": 42,
+  "center_rgb": [
+   237,
+   189,
+   133
+  ],
+  "center_tol": 42,
+  "line_min": 235,
+  "lens_k": 0.028
+ }
+}

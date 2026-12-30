@@ -1,0 +1,9 @@
+*.xlsx
+position_log*.csv
+position_settings.json
+backup/
+__pycache__/
+recalc_diff_*.csv
+data/
+.venv/
+.pytest_cache/

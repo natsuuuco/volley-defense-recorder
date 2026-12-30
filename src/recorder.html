@@ -1,0 +1,820 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>位置入力</title>
+<style>
+body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;margin:0;background:#f5f6f8;color:#222}
+.wrap{display:grid;grid-template-columns:400px 380px minmax(0,1fr);gap:14px;max-width:1900px;margin:14px auto;padding:0 14px}
+#detailPanel{position:sticky;top:8px;align-self:start;max-height:calc(100vh - 16px);overflow:auto}
+@media (max-width:1599px){.wrap{grid-template-columns:400px minmax(0,1fr)}
+ .wrap>.panel:nth-child(2){grid-column:1;grid-row:2;position:static;max-height:none}
+ .wrap>.panel:nth-child(3){grid-column:2;grid-row:1 / span 2}}
+.panel{background:#fff;border:1px solid #ddd;border-radius:10px;padding:14px;box-shadow:0 1px 3px #0001}
+h1{font-size:20px;margin:0 0 6px}.muted{color:#666;font-size:12px}
+label{display:block;font-weight:600;font-size:12px;margin-top:9px}
+input,select,button{font:inherit} input[type=text],input[type=number],input:not([type]),select{width:100%;box-sizing:border-box;padding:7px;border:1px solid #bbb;border-radius:6px}
+button{padding:7px 8px;border:1px solid #aaa;border-radius:7px;background:#fff;cursor:pointer}
+button:hover{background:#f0f2f5}.active{font-weight:700;border:2px solid #333;background:#eef2f7}
+.primary{background:#222;color:#fff;border-color:#222}.danger{background:#fff0f0;border-color:#c66}
+.mode{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:8px 0}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.seg{display:flex;gap:6px;flex-wrap:wrap}.seg button{flex:1;min-width:52px;padding:7px 4px}
+.status{margin-top:10px;padding:9px;background:#f1f3f5;border-radius:7px;font-size:13px;white-space:pre-line}
+.status.err{background:#ffe9e9;color:#a00}
+.warn{background:#fff4d6;border:1px solid #e0b84c;border-radius:6px;padding:6px 8px;font-size:12px;margin-top:6px;display:none}
+.current{margin-top:10px;border-top:1px solid #ddd;padding-top:10px;font-size:12.5px;line-height:1.6}
+table.recent{border-collapse:collapse;width:100%;font-size:11.5px;margin-top:4px}
+table.recent th,table.recent td{border:1px solid #ddd;padding:2px 4px;text-align:center}
+table.recent th{background:#f1f3f5}table.recent tr.last td{background:#fff8dc;font-weight:700}
+table.recent tr.pick{cursor:pointer}table.recent tr.pick:hover td{background:#eef6ff}
+.rallyInfo{font-size:12px;margin-top:3px}.rallyInfo b{font-size:15px}
+#tsPreview{font-size:12px;color:#080;margin-top:2px;min-height:15px}#tsPreview.bad{color:#c00}
+.keys{font-size:11px;color:#666;margin-top:8px;line-height:1.5}
+.courtWrap{background:#fafafa;border:1px solid #ddd;border-radius:10px;padding:10px;margin-top:10px}
+#court{width:min(860px,100%);height:auto;display:block;margin:auto;user-select:none}
+.outer{stroke:#111;stroke-width:2;fill:#fff}.gridline{stroke:#777;stroke-width:1}.subline{stroke:#bbb;stroke-width:.6;stroke-dasharray:2 3}
+.net{stroke:#111;stroke-width:3}.line3m{stroke:#345;stroke-width:2.5;stroke-dasharray:8 5}
+.zoneText{font-size:20px;font-weight:700;fill:#999;pointer-events:none}.subText{font-size:11px;fill:#8a8a8a;pointer-events:none}
+.areaText{font-size:12px;fill:#678;pointer-events:none}
+.small{font-size:12px;color:#666}
+.small.bad{color:#c00}
+.legend{display:flex;gap:12px;flex-wrap:wrap;margin-top:6px;font-size:12px}
+details.imgp>summary{cursor:pointer;font-weight:700;font-size:14px}
+.tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0;font-size:12px}
+.tools select,.tools input[type=text]{width:auto}
+.tools label{display:inline;font-weight:400;margin:0}
+.calib{font-size:12.5px;padding:6px 8px;border-radius:6px;background:#f1f3f5;margin:6px 0;white-space:pre-line}
+.calib.good{background:#e6f6e6}.calib.warn{background:#fff4d6}.calib.bad{background:#ffe9e9}
+.imgrow{display:flex;gap:10px;align-items:flex-start}
+#canvasWrap{flex:1;max-height:470px;overflow:auto;border:1px solid #bbb;background:#222;min-height:80px}
+#imgCanvas{display:block;cursor:crosshair}
+#loupeBox{width:170px;flex:none}#loupe{width:170px;height:170px;border:1px solid #888;background:#000;image-rendering:pixelated}
+.pt{display:grid;grid-template-columns:1fr auto;gap:2px 6px;font-size:11.5px;margin-top:6px}
+.pt button{padding:3px 6px;text-align:left}.pt .set{background:#e6f6e6}.pt .sel{border:2px solid #d60}
+.swatch{display:inline-block;width:16px;height:16px;border:1px solid #666;vertical-align:middle}
+.fld{background:#fafbfc;border:1px solid #e1e4e8;border-radius:7px;padding:6px 8px}
+.fl{font-weight:700;font-size:12px;margin-bottom:4px}.fh{font-size:10.5px;color:#777;margin-top:3px;line-height:1.35}
+.fixed,.auto{display:inline-block;font-size:12px;padding:3px 8px;border-radius:5px;background:#e9ecef;color:#555}.auto{background:#e3f2fd;color:#134}
+#detailBody{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px;margin-top:8px}
+#detailBody .seg button{min-width:0;flex:1 1 auto;padding:5px 7px;font-size:12px;white-space:nowrap}
+#detailBody textarea,#detailBody input[type=text]{width:100%;box-sizing:border-box;padding:5px;border:1px solid #bbb;border-radius:6px;font:inherit;font-size:12px}
+.basis{font-size:11.5px;line-height:1.55;color:#445;background:#f4f7fb;border:1px solid #d6e0ee;border-radius:7px;padding:6px 10px;margin-top:6px}
+.drop{border:2px dashed #aab;border-radius:8px;padding:14px;text-align:center;color:#667;font-size:13px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div class="panel">
+<h1>位置入力</h1>
+<div id="fileInfo" class="muted">接続確認中…</div>
+
+<label>直近の記録（stats 最終行）</label>
+<table class="recent" id="recent"><thead><tr><th>id</th><th>match</th><th>set</th><th>score</th><th>rally</th><th>act</th><th>spk</th><th>eval</th><th>res</th><th>time</th></tr></thead><tbody></tbody></table>
+
+<div class="row2">
+<div><label>match_id</label><input id="match_id" list="matchList" placeholder="例: SAMPLE-20260101"><datalist id="matchList"></datalist></div>
+<div><label>set</label><input id="set" type="number" min="1" max="5" step="1"></div>
+</div>
+
+<div id="matchInfo" class="small" style="margin:-2px 0 6px"></div>
+<details id="matchBox" class="current" style="margin-top:0">
+<summary><b>試合の登録・訂正</b></summary>
+<div class="small" style="margin:6px 0">STARTで記録するには、先に試合を登録します。訂正できるのは opponent / date / 対象選手の背番号のみです（match_id・season・team は変更不可）。</div>
+<div class="row2"><div><label>match_id</label><input id="mId" placeholder="例: SAMPLE-20260101" autocomplete="off"></div>
+<div><label>season</label><input id="mSeason" placeholder="例: 2026-27" autocomplete="off"></div></div>
+<div class="row2"><div><label>team</label><input id="mTeam" autocomplete="off"></div>
+<div><label>opponent</label><input id="mOpp" autocomplete="off"></div></div>
+<div class="row2"><div><label>date</label><input id="mDate" type="date"></div>
+<div><label>対象選手の背番号</label><input id="mNo" type="number" min="0" max="99" step="1"></div></div>
+<div class="actions" style="margin-top:6px">
+<button onclick="addMatch()">登録（新規）</button>
+<button onclick="loadMatchForm()" title="上の match_id（または、この欄の match_id）の登録内容を読み込みます">登録内容を読み込む</button>
+<button onclick="updateMatch()">訂正を保存</button>
+</div>
+<div id="matchMsg" class="small"></div>
+</details>
+
+<label>score（当該プレー時点）</label>
+<div class="row2">
+<div class="seg"><input id="score_us" type="number" min="0" max="99" step="1" placeholder="自" style="flex:2"><button onclick="bump('score_us')">+1</button></div>
+<div class="seg"><input id="score_them" type="number" min="0" max="99" step="1" placeholder="相手" style="flex:2"><button onclick="bump('score_them')">+1</button></div>
+</div>
+
+<label>rally_seq</label>
+<div class="row2">
+<input id="rally_seq" type="number" min="1" step="1">
+<div class="seg"><button id="bSame" onclick="rallySame()" title="P">同じラリー</button><button id="bNext" onclick="rallyNext()" title="N">次のラリー</button></div>
+</div>
+<div class="rallyInfo" id="rallyInfo"></div>
+
+<label>video_timestamp（映像の表示どおり H:MM:SS）</label>
+<input id="timestamp" placeholder="例: 0:42:57 / 1:26:59 / 42:57" autocomplete="off">
+<div id="tsPreview"></div>
+
+<label>action_type</label>
+<select id="action" onchange="onActionChange()"></select>
+<div id="startHint" class="small" style="margin-top:4px"></div>
+
+<label>位置モード</label>
+<div class="mode">
+<button id="mStart" onclick="setMode('start')">START (S)</button>
+<button id="mTouch" onclick="setMode('touch')">TOUCH (T)</button>
+<button id="mLand" onclick="setMode('land')">LAND (L)</button>
+</div>
+
+<div id="posHint" class="small" style="margin:4px 0"></div>
+<div class="actions">
+<button class="primary" onclick="confirmPosition()">確定 (Enter)</button>
+<button onclick="clearDraft()">クリック候補を消去 (Esc)</button>
+<button onclick="saveFields()">詳細・scoreを編集中行に反映</button>
+<button class="danger" onclick="cancelRecord()">編集中レコードを取消</button>
+<button id="bNoPos" onclick="confirmPosition({noPosition:true})" title="START位置を空欄のまま保存し review_flag=uncertain にします">位置なしでSTART保存</button>
+<button id="bNone" onclick="confirmPosition({none:true})" title="TOUCH/LAND を none（該当なし）で確定します">この位置は none で確定</button>
+</div>
+
+<div id="status" class="status">準備中</div>
+<div class="current"><b>編集中レコード</b><div id="current">なし</div></div>
+
+<div class="current">
+<b>既存行の確認・修正</b>
+<div class="row2" style="margin-top:6px"><input id="editRow" type="number" min="1" placeholder="id"><button onclick="loadRow()">読込</button></div>
+<button style="margin-top:6px;width:100%" onclick="searchRows()">上の match_id + rally_seq で行を検索</button>
+<div id="rowCand"></div>
+<div id="editBanner" class="warn">既存行を編集中です。位置を確定すると<b>その行を上書き</b>します（初回のみDBを事前バックアップ）。<button onclick="endEdit()" style="margin-left:6px">編集終了</button></div>
+</div>
+
+<div class="keys">ショートカット（入力欄以外）: S/T/L=モード, Enter=確定, Esc=候補消去, N=次のラリー, P=同じラリー, Q/W/D=tempo(quick/other/none), 1/2/3/0=ブロック枚数(1/2/3/none), 矢印=画像クリック位置を1px微調整。詳細項目のボタンにも固有キーあり（attack_tempo: Q/W/D、block: 1/2/3/0）</div>
+</div>
+
+<div class="panel" id="detailPanel">
+<details class="imgp" open id="detailBox">
+<summary id="detailTitle">詳細入力</summary>
+<div id="detailBody"></div>
+<div class="small" style="margin-top:6px">◎必須入力 / ○条件付き / 灰色＝none固定・自動。項目定義は field_matrix.json（action_typeごと）。確定(Enter)時にこの内容も保存されます。</div>
+</details>
+</div>
+
+<div class="panel">
+<details class="imgp" open>
+<summary>画面ショットから位置を取得（足元クリック）</summary>
+<div class="drop" id="dropZone">画面ショットを <b>Ctrl+V</b> で貼付／ここにドロップ／<input type="file" id="fileIn" accept="image/*" style="width:auto"></div>
+<div class="tools">
+  <span>守備コート:</span>
+  <label><input type="radio" name="side" value="left" checked onchange="onSide()">画面左</label>
+  <label><input type="radio" name="side" value="right" onchange="onSide()">画面右</label>
+  <span>会場:</span><select id="profile"></select>
+  <button onclick="runAutoCalib()">自動検出</button>
+  <button id="bManual" onclick="toggleManual()">手動基準点</button>
+  <label><input type="checkbox" id="chkAuto" checked>貼付時に自動検出</label>
+  <label><input type="checkbox" id="chkDiscard" checked>確定後に画像を破棄</label>
+  <label><input type="checkbox" id="chkSub" checked onchange="fetchOverlay()">Sub表示</label>
+  <label><input type="checkbox" id="chk2pt">両足2点モード（Shift+クリックでも可）</label>
+  <span>表示:</span><select id="zoomSel" onchange="render()"><option value="fit">全体</option><option value="1">等倍</option><option value="1.5">150%</option></select>
+</div>
+<div id="calib" class="calib">画像未読込</div>
+<button id="bSaveK" style="display:none;margin-bottom:6px" onclick="saveLensK()"></button>
+<div id="manualBox" style="display:none">
+  <div class="small">ライン外縁（アタックラインは後方側の縁）の交点をクリック。4点以上（奥/手前サイドライン上に各2点以上）で校正されます。点を選んでから画像をクリック。</div>
+  <div class="pt" id="ptList"></div>
+</div>
+<div class="imgrow" style="margin-top:6px">
+  <div id="canvasWrap"><canvas id="imgCanvas" width="10" height="10"></canvas></div>
+  <div id="loupeBox"><canvas id="loupe" width="170" height="170"></canvas><div class="small" id="loupeInfo">px: -</div></div>
+</div>
+<details class="basis" id="basisBox"><summary><b>位置の基準点の定義</b>（クリックで展開）</summary><div id="basisList"></div></details>
+<div class="small">足が床から離れている場面（ジャンプ・ダイブ中）は足元の床位置を厳密に取れません。体幹直下の床をクリックし、自信がない行は notes で再確認対象にしてください。</div>
+<details style="margin-top:6px"><summary class="small">会場プロファイル登録（色サンプル）／ext閾値</summary>
+  <div class="tools">
+    <button onclick="startSample('free')">フリーゾーン色を採取</button><span class="swatch" id="swFree"></span><span id="txtFree" class="small"></span>
+    <button onclick="startSample('center')">中央エリア色を採取(任意)</button><span class="swatch" id="swCenter"></span><span id="txtCenter" class="small"></span>
+  </div>
+  <div class="tools"><span>プロファイル名(半角英数):</span><input type="text" id="profName" placeholder="例: osaka_x" style="width:140px"><button onclick="saveProfile()">保存</button></div>
+  <div class="tools"><span>ext閾値(m): level1上限</span><input type="number" id="ext1" step="0.1" style="width:70px"><span>level2上限</span><input type="number" id="ext2" step="0.1" style="width:70px"><button onclick="saveSettings()">保存</button></div>
+</details>
+</details>
+
+<div class="courtWrap">
+<svg id="court" viewBox="-194 -125 1288 870" aria-label="half court"></svg>
+<div class="legend"><span>上段=ネット側 4・3・2（左→右）／下段=バック側 5・6・1</span><span>青い領域=ネット〜3m</span><span>破線=コート外1m・3m</span><span>🔴START 🔵TOUCH 🟢LAND／灰の点線=クリック候補</span></div>
+<div class="small">X/Y（コート内0〜1・コート外は範囲外の値、1.0=9m）を保存し、Zone/Sub/area/extは同じ座標からサーバーで算出します。</div>
+</div>
+</div>
+</div>
+
+<script>let MATRIX=null;
+let mode='start', draft=null, current=null, state=null, savedPositions={start:null,touch:null,land:null};
+let editRow=null, newF={}, curF={};
+const AUTO=new WeakMap();   // F() のオブジェクト → {項目名: {prev: 自動入力前の値, auto: 自動で入れた値}}
+const $=id=>document.getElementById(id);
+const X=x=>80+x*740, Y=y=>60+y*500;
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function setStatus(s,err){const e=$('status');e.textContent=s;e.classList.toggle('err',!!err);}
+async function post(path,body){
+  return await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(x=>x.json());
+}
+// ---- 詳細入力（項目定義表 field_matrix.json で駆動）----
+function panelBound(){return !!current&&(mode!=='start'||!!editRow);}   // 編集中レコードに紐づく表示か、新規レコード用か
+function ftype(){return panelBound()?current.action_type:$('action').value;}
+function F(){return panelBound()?curF:newF;}
+function orderedFields(){   // 表示順は定義表の display_order（fields 配列の順は変えない）
+  const o=MATRIX.display_order||[], idx=n=>{const i=o.indexOf(n);return i<0?o.length:i;};
+  return MATRIX.fields.map((f,i)=>[f,i]).sort((a,b)=>idx(a[0].name)-idx(b[0].name)||a[1]-b[1]).map(x=>x[0]);
+}
+function resetNew(){newF={};MATRIX.fields.forEach(f=>{if(f.default)newF[f.name]=f.default;});}
+function onActionChange(){renderDetail();}
+const MARK={R:'◎',O:'○','-':'—'};
+function updateButtons(){
+  $('bNoPos').style.display=(mode==='start'&&!editRow)?'':'none';
+  $('bNone').style.display=(mode==='touch'||mode==='land')?'':'none';
+}
+function renderDetail(){
+  if(!MATRIX)return;
+  const at=ftype(), bound=panelBound(), vals=F();
+  $('detailTitle').textContent=bound?('詳細入力 — 編集中レコード id '+current.id+'（'+at+'）'):('詳細入力 — 新規レコード（'+at+'）※次のSTART確定で作成');
+  const t=MATRIX.types.find(x=>x.name===$('action').value);
+  $('startHint').textContent=t?t.start_hint:'';
+  const pr=MATRIX.positions;
+  $('posHint').innerHTML='<b>'+esc(at)+'</b>：START '+MARK[pr.start[at]||'-']+' / TOUCH '+MARK[pr.touch[at]||'-']+' / LAND '+MARK[pr.land[at]||'-']+(MATRIX.position_notes[mode]?'　<span style="color:#678">'+esc(MATRIX.position_notes[mode])+'</span>':'');
+  let html='';
+  const hidden=[];   // none 固定（N 規則）の項目は入力不要のため、個別には表示しない
+  orderedFields().forEach(f=>{
+    const r=f.rules[at]||'-'; if(r==='-')return;
+    if(r==='N'){hidden.push(f.name);return;}
+    let body='';
+    if(r==='N'||r.startsWith('F:')) body='<span class="fixed">'+(r==='N'?'none':esc(r.slice(2)))+'（自動）</span>';
+    else if(r==='AUTO') body='<span class="auto">'+esc(vals[f.name]||'（toucher・cover_ready入力で自動算出）')+'</span>';
+    else if(f.kind==='enum') body='<div class="seg">'+f.values.map(v=>'<button class="'+(vals[f.name]===v?'active':'')+'" onclick="setF(\''+f.name+'\',\''+v.replace(/'/g,"\\'")+'\')">'+esc((f.labels&&f.labels[v])||v)+'</button>').join('')+'</div>';
+    else if(f.kind==='text') body='<textarea rows="2" oninput="setF(\''+f.name+'\',this.value,true)">'+esc(vals[f.name]||'')+'</textarea>';
+    else body='<div class="seg"><input type="text" inputmode="numeric" style="flex:2" value="'+esc(vals[f.name]||'')+'" placeholder="'+(f.kind==='int_or_none'?'背番号 or none':'背番号')+'" oninput="setF(\''+f.name+'\',this.value,true)">'+(f.kind==='int_or_none'?'<button onclick="setF(\'next_toucher\',\'none\')">none</button>':'')+'</div>';
+    html+='<div class="fld"><div class="fl">'+(MARK[r]&&r!=='-'?MARK[r]+' ':'')+esc(f.label)+'</div>'+body+(f.hint?'<div class="fh">'+esc(f.hint)+'</div>':'')+'</div>';
+  });
+  if(hidden.length)html+='<div class="small">自動で none（非表示）: '+esc(hidden.join(', '))+'</div>';
+  $('detailBody').innerHTML=html;
+  updateButtons();
+}
+async function setF(name,v,silent){
+  const f=MATRIX.fields.find(x=>x.name===name), vals=F();
+  if(f.kind==='enum') vals[name]=(vals[name]===v)?'':v; else vals[name]=v;
+  if(name==='review_flag'&&vals[name]&&vals[name]!=='none'){const tag='['+vals[name]+']';if(!(vals.notes||'').includes(tag))vals.notes=tag+' '+(vals.notes||'');}
+  if(silent)return;
+  await refreshAuto(); renderDetail();
+}
+async function refreshAuto(){
+  const at=ftype(), vals=F();
+  const r=await post('/autofill',{action_type:at,fields:vals});
+  if(!r.ok)return;
+  if(at==='cover'&&!r.fields.cover_status)vals.cover_status='';
+  // 条件付き固定値（conditional_rules）に該当する項目は、サーバーが保存時に必ず上書きするため、画面も常に合わせる
+  const forced=new Set();
+  (MATRIX.conditional_rules||[]).forEach(cr=>{
+    if(Object.entries(cr.if).every(([k,x])=>k==='action_type'?at===x:vals[k]===x))Object.keys(cr.set).forEach(k=>forced.add(k));
+  });
+  // 自動で入れた値は、条件が外れたら取り消し、入れる前の値（未選択、または利用者が先に選んだ値）に戻す。
+  // 記録は、F() が返すオブジェクトごと（新規用 newF、編集用 curF）。読み込み直したり作り直したりすると、記録も消える
+  // （読み込んだ行の値が自動か利用者の選択かは分からないため、取り消さない）。
+  const held=AUTO.get(vals)||new Map(); AUTO.set(vals,held);
+  held.forEach((h,k)=>{if(!forced.has(k)){if(vals[k]===h.auto)vals[k]=h.prev;held.delete(k);}});
+  Object.entries(r.fields).forEach(([k,v])=>{
+    if(forced.has(k)){
+      if(vals[k]!==v){if(!held.has(k))held.set(k,{prev:vals[k]||'',auto:v});vals[k]=v;}
+    }else if(k==='cover_status'||!vals[k])vals[k]=v;
+  });
+}
+function setMode(m){
+  mode=m;
+  ['Start','Touch','Land'].forEach(x=>$('m'+x).classList.remove('active'));
+  $('m'+m[0].toUpperCase()+m.slice(1)).classList.add('active');
+  setStatus(m.toUpperCase()+' を入力するモードです。コート図または画面ショットをクリックしてください。');
+  if(draft)showDraftStatus();
+  renderDetail();
+}
+
+// ---- コート図（SVG）生成：コート外3mまで ----
+async function buildCourt(){
+  const lay=await fetch('/layout').then(r=>r.json());
+  let s='<rect x="-194" y="-125" width="1288" height="870" fill="#eef0f3"/>';
+  [[1/3,'#8aa','2 4'],[1/9,'#678','6 4']].forEach(([m,c,d])=>{
+    s+=`<rect x="${X(-m)}" y="${Y(-m)}" width="${740*(1+2*m)}" height="${500*(1+2*m)}" fill="none" stroke="${c}" stroke-width="1.5" stroke-dasharray="${d}"/>`;});
+  s+='<rect x="80" y="60" width="740" height="500" class="outer"/>';
+  s+='<rect x="80" y="60" width="740" height="166.67" fill="#dce8f7" opacity="0.8"/>';
+  s+=`<line x1="326.67" y1="60" x2="326.67" y2="560" class="gridline"/><line x1="573.33" y1="60" x2="573.33" y2="560" class="gridline"/>`;
+  s+=`<line x1="80" y1="310" x2="820" y2="310" class="gridline"/>`;
+  [1,2,4,5,7,8].forEach(i=>{s+=`<line x1="${X(i/9)}" y1="60" x2="${X(i/9)}" y2="560" class="subline"/>`;});
+  [1,2,4,5].forEach(i=>{s+=`<line x1="80" y1="${Y(i/6)}" x2="820" y2="${Y(i/6)}" class="subline"/>`;});
+  s+=`<line x1="80" y1="226.67" x2="820" y2="226.67" class="line3m"/><line x1="80" y1="60" x2="820" y2="60" class="net"/>`;
+  s+=`<text x="826" y="231" font-size="12" fill="#345">3m</text><text x="826" y="66" font-size="12" fill="#111">ネット</text><text x="826" y="564" font-size="12" fill="#777">エンドライン</text>`;
+  lay.cells.forEach(c=>{s+=`<text x="${X(c.x)}" y="${Y(c.y)+4}" text-anchor="middle" class="subText">${c.sub}</text>`;});
+  [[4,1/6,.07],[3,.5,.07],[2,5/6,.07],[5,1/6,.57],[6,.5,.57],[1,5/6,.57]].forEach(([z,xx,yy])=>{
+    s+=`<text x="${X(xx)}" y="${Y(yy)+8}" text-anchor="middle" class="zoneText">${z}</text>`;});
+  s+=`<text x="450" y="-45" text-anchor="middle" class="areaText">outside_front（ネット側）</text><text x="450" y="${Y(1)+60}" text-anchor="middle" class="areaText">outside_back</text>`;
+  s+=`<text x="-60" y="310" text-anchor="middle" class="areaText">outside_left</text><text x="880" y="310" text-anchor="middle" class="areaText" dx="82">outside_right</text>`;
+  s+=`<text x="${X(-1/9)}" y="${Y(1)+34}" class="areaText" font-size="10">1m</text><text x="${X(-1/3)}" y="${Y(1)+52}" class="areaText" font-size="10">3m</text>`;
+  s+=`<circle id="markerStart" class="marker" r="11" fill="none" stroke="#d11" stroke-width="4" style="display:none;pointer-events:none"/>`;
+  s+=`<circle id="markerTouch" class="marker" r="10" fill="none" stroke="#1677d2" stroke-width="4" style="display:none;pointer-events:none"/>`;
+  s+=`<circle id="markerLand" class="marker" r="10" fill="none" stroke="#1a9a3a" stroke-width="4" style="display:none;pointer-events:none"/>`;
+  s+=`<g id="markerDraft" style="display:none;pointer-events:none"><circle r="9" fill="none" stroke="#555" stroke-width="2.5" stroke-dasharray="4 3"/><line x1="-14" y1="0" x2="14" y2="0" stroke="#555"/><line x1="0" y1="-14" x2="0" y2="14" stroke="#555"/></g>`;
+  $('court').innerHTML=s;
+}
+
+// ---- rally_seq ----
+let scoreStash=null;
+// 既存行の編集中は、左フォームのscoreを読み込んだ行の値にする（前の入力が残ったまま「反映」で上書きされるのを防ぐ）
+function enterEditScores(){if(!scoreStash)scoreStash={us:$('score_us').value,them:$('score_them').value};$('score_us').value=current.score_us??'';$('score_them').value=current.score_them??'';}
+function restoreScores(){if(scoreStash){$('score_us').value=scoreStash.us;$('score_them').value=scoreStash.them;scoreStash=null;}}
+function bump(id){const e=$(id);e.value=(Number(e.value)||0)+1;}
+function lastRally(){return state && state.recent.length ? Number(state.recent[state.recent.length-1].rally_seq)||0 : 0;}
+function rallySame(){$('rally_seq').value=lastRally();paintRally();}
+function rallyNext(){$('rally_seq').value=lastRally()+1;paintRally();}
+function paintRally(){
+  const v=Number($('rally_seq').value), last=lastRally();
+  $('bSame').classList.toggle('active',v===last);
+  $('bNext').classList.toggle('active',v===last+1);
+  $('rallyInfo').innerHTML='最終行の rally_seq: <b>'+last+'</b> → 入力値 <b>'+(v||'-')+'</b>'+(v===last?'（同じラリー）':v===last+1?'（次のラリー）':'（要確認）');
+}
+$('rally_seq').addEventListener('input',paintRally);
+
+// ---- timestamp ----
+function normTs(s){return s.trim().replace(/[：]/g,':').replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0));}
+let tsTimer=null;
+$('timestamp').addEventListener('input',()=>{
+  clearTimeout(tsTimer);
+  tsTimer=setTimeout(async()=>{
+    const el=$('tsPreview'), raw=$('timestamp').value;
+    if(!raw.trim()){el.textContent='';el.className='';return;}
+    const r=await post('/parse_ts',{timestamp:normTs(raw)}).catch(()=>({ok:false,error:'通信失敗'}));
+    if(r.ok){el.textContent='→ 保存値: '+r.text;el.className='';}else{el.textContent=r.error;el.className='bad';}
+  },200);
+});
+
+// ---- 試合の登録・訂正 ----
+function matchOf(id){return ((state&&state.match_info)||[]).find(m=>m.match_id===id);}
+function paintMatchInfo(){
+  const id=$('match_id').value.trim(), el=$('matchInfo');
+  if(!id){el.textContent='';el.className='small';return;}
+  const m=matchOf(id);
+  if(!m){el.className='small bad';el.textContent='未登録の試合です。下の「試合の登録・訂正」で登録してください。';return;}
+  el.className='small';
+  el.textContent='対象選手 #'+m.subject_no+(m.subject_name?'（'+m.subject_name+(m.subject_position?' '+m.subject_position:'')+'）':'')+' ／ '+m.team+' vs '+m.opponent+' ／ '+m.date+' ／ 記録 '+m.rows+'行';
+}
+$('match_id').addEventListener('input',paintMatchInfo);
+function setMatchMsg(s,err){const e=$('matchMsg');e.textContent=s;e.className='small'+(err?' bad':'');}
+function matchForm(){return {match_id:$('mId').value.trim(),season:$('mSeason').value.trim(),team:$('mTeam').value.trim(),opponent:$('mOpp').value.trim(),date:$('mDate').value,subject_no:$('mNo').value};}
+async function addMatch(){
+  const f=matchForm(), r=await post('/add_match',f);
+  if(!r.ok){setMatchMsg('エラー: '+r.error,true);return;}
+  await reloadState(false); $('match_id').value=r.match_id; paintMatchInfo();
+  setMatchMsg('試合 '+r.match_id+' を登録しました（対象選手 #'+f.subject_no+'）。上の match_id に設定しました。');
+}
+function loadMatchForm(){
+  const id=$('mId').value.trim()||$('match_id').value.trim(), m=matchOf(id);
+  if(!m){setMatchMsg('登録済みの試合が見つかりません: '+(id||'(match_id 未入力)'),true);return;}
+  $('mId').value=m.match_id; $('mSeason').value=m.season; $('mTeam').value=m.team; $('mOpp').value=m.opponent; $('mDate').value=m.date; $('mNo').value=m.subject_no;
+  setMatchMsg('読み込みました。opponent / date / 対象選手の背番号を直して「訂正を保存」を押してください。');
+}
+async function updateMatch(){
+  const f=matchForm();
+  if(!f.match_id){setMatchMsg('match_id を入力するか、「登録内容を読み込む」を使ってください。',true);return;}
+  const r=await post('/update_match',{match_id:f.match_id,opponent:f.opponent,date:f.date,subject_no:f.subject_no});
+  if(!r.ok){setMatchMsg('エラー: '+r.error,true);return;}
+  await reloadState(false); paintMatchInfo();
+  setMatchMsg(r.changed.length?('試合 '+r.match_id+' を訂正しました（'+r.changed.join(', ')+'）。'+(r.warnings.length?'\n⚠ '+r.warnings.join('\n⚠ '):'')):'変更はありません。',!!(r.warnings&&r.warnings.length));
+}
+
+// ---- 状態 ----
+function vals(){
+  return {match_id:$('match_id').value.trim(), set:$('set').value, rally_seq:$('rally_seq').value,
+    timestamp:normTs($('timestamp').value), action_type:$('action').value,
+    score_us:$('score_us').value, score_them:$('score_them').value};
+}
+function areaTxt(p){
+  if(!p) return '未入力';
+  if(p.x==null||p.y==null){return (p.area&&p.area!=='court'?p.area+' ':'')+(p.zone==='none'?'none（該当なし）':'座標なし');}
+  const xy='X '+(+p.x).toFixed(4)+' / Y '+(+p.y).toFixed(4);
+  if(p.area && p.area!=='court' && p.area!=='none') return p.area+' '+(p.ext||'')+' / '+xy;
+  if(p.zone==='none') return 'Zone none / '+xy;
+  return 'Zone '+p.zone+' / Sub '+p.sub+' / '+xy;
+}
+function missingReq(r){
+  const at=r.action_type; return orderedFields().filter(f=>(f.rules[at]||'-')==='R'&&(r.fields[f.name]===''||r.fields[f.name]==null)).map(f=>f.name);
+}
+function renderCurrent(){
+  if(!current){$('current').textContent='なし';return;}
+  const r=current, f=r.fields, miss=missingReq(r);
+  $('current').innerHTML='id: <b>'+r.id+'</b> / '+r.match_id+' / set '+r.set+' / '+r.score_us+'-'+r.score_them+' / rally '+r.rally_seq+'<br>'+
+   'action: <b>'+r.action_type+'</b> / time: '+(r.timestamp||'')+' / review_flag: '+(f.review_flag||'-')+'<br>'+
+   'toucher: '+(f.toucher||'-')+' / next: '+(f.next_toucher||'-')+' / eval: '+(f.evaluation||'-')+' / result: '+(f.result||'-')+'<br>'+
+   'START: '+areaTxt(r.start)+'<br>TOUCH: '+areaTxt(r.touch)+'<br>LAND: '+areaTxt(r.land)+
+   (miss.length?'<br><span style="color:#888">未入力(◎): '+miss.join(', ')+'</span>':'');
+}
+function renderRecent(){
+  const tb=document.querySelector('#recent tbody');
+  tb.innerHTML=state.recent.map((r,i)=>'<tr class="'+(i===state.recent.length-1?'last':'')+'"><td>'+r.id+'</td><td>'+(r.match_id||'')+'</td><td>'+(r.set??'')+'</td><td>'+(r.score_us??'')+'-'+(r.score_them??'')+'</td><td>'+(r.rally_seq??'')+'</td><td>'+(r.action_type??'')+'</td><td>'+(r.spiker??'')+'</td><td>'+(r.evaluation??'')+'</td><td>'+(r.result??'')+'</td><td>'+(r.timestamp||'')+'</td></tr>').join('');
+  $('matchList').innerHTML=state.matches.map(m=>'<option value="'+m+'">').join('');
+  paintMatchInfo();
+}
+async function reloadState(first){
+  try{
+    state=await fetch('/state').then(x=>x.json());
+    if(state.ok===false){setStatus('状態取得エラー: '+state.error,true);return;}
+  }catch(err){setStatus('サーバーに接続できません: '+err,true);return;}
+  $('fileInfo').textContent=state.file+'（'+state.row_count+'行、最終 id '+(state.last_id==null?'-':state.last_id)+'）'+' / 定義 '+state.matrix_version;
+  $('ext1').value=state.settings.ext_level1_max_m; $('ext2').value=state.settings.ext_level2_max_m;
+  renderRecent();
+  const last=state.recent[state.recent.length-1];
+  if(first&&last){
+    $('match_id').value=last.match_id||''; $('set').value=last.set||'';
+    $('score_us').value=last.score_us??''; $('score_them').value=last.score_them??'';
+  }
+  if(!editRow) rallyNext(); else paintRally();
+  restoreSavedPositionsFromCurrent();
+}
+
+// ---- 確定位置マーカー ----
+function markerEl(kind){return $('marker'+kind.charAt(0).toUpperCase()+kind.slice(1));}
+function drawSavedMarker(kind,pos){
+  const m=markerEl(kind); if(!m)return;
+  if(!pos){m.style.display='none';return;}
+  m.setAttribute('cx',X(pos.x)); m.setAttribute('cy',Y(pos.y)); m.style.display='block';
+}
+function drawAllSavedMarkers(){['start','touch','land'].forEach(k=>drawSavedMarker(k,savedPositions[k]));}
+function clearSavedPositions(){savedPositions={start:null,touch:null,land:null};drawAllSavedMarkers();}
+function restoreSavedPositionsFromCurrent(){
+  clearSavedPositions();
+  if(!current)return;
+  ['start','touch','land'].forEach(k=>{
+    const p=current[k];
+    if(p && p.x!=null && p.y!=null && Number.isFinite(Number(p.x)) && Number.isFinite(Number(p.y))) savedPositions[k]={x:Number(p.x),y:Number(p.y)};
+  });
+  drawAllSavedMarkers();
+}
+function drawDraftMarker(){
+  const g=$('markerDraft'); if(!g)return;
+  if(!draft){g.style.display='none';return;}
+  g.setAttribute('transform','translate('+X(draft.x)+','+Y(draft.y)+')'); g.style.display='block';
+}
+function redrawMarkers(){drawAllSavedMarkers();drawDraftMarker();}
+
+// ---- 候補（draft）設定：コート図/画像のどちらからでも ----
+function showDraftStatus(extra){
+  if(!draft)return;
+  const m=(draft.pix&&draft.pix.method)||'';
+  let t=mode.toUpperCase()+'候補'+(m==='two_point'?'（両足の中点）':'')+': '+areaTxt(draft);
+  if(draft.area&&draft.area!=='court')t+='（コート外 距離 約'+draft.dist_m.toFixed(1)+'m）';
+  if(draft.sens)t+='\n精度目安: 画面横1px≒'+draft.sens.h_cm+'cm / 縦1px≒'+draft.sens.v_cm+'cm（基準点＝身体の基準位置。下の定義を参照）';
+  if(editRow&&current&&current[mode])t+='\n【旧】'+areaTxt(current[mode])+'\n【新】'+areaTxt(draft);
+  setStatus(t+(extra?'\n'+extra:'')+'\n確定するなら Enter。');
+}
+async function setDraftFromXY(x,y,pix){
+  const r=await post('/classify',{x,y});
+  if(!r.ok){setStatus('座標判定に失敗: '+r.error,true);return;}
+  draft={x,y,zone:r.zone,sub:r.sub,area:r.area,ext:r.ext,dist_m:r.dist_m,pix:pix||{source:'court',method:'diagram'},sens:null};
+  redrawMarkers(); showDraftStatus();
+}
+$('court').addEventListener('click',async e=>{
+  const svg=e.currentTarget, pt=svg.createSVGPoint(); pt.x=e.clientX; pt.y=e.clientY;
+  const sp=pt.matrixTransform(svg.getScreenCTM().inverse());
+  const x=(sp.x-80)/740, y=(sp.y-60)/500;
+  if(x<-0.4||x>1.4||y<-0.4||y>1.4)return;
+  await setDraftFromXY(x,y,{source:'court',method:'diagram'});
+});
+
+async function confirmPosition(opts){
+  opts=opts||{};
+  const noPos=!!opts.noPosition, none=!!opts.none;
+  if(none&&mode==='start'){setStatus('STARTは none にできません。位置が確定できない場合は「位置なしでSTART保存」を使ってください。',true);return;}
+  if(noPos&&(mode!=='start'||editRow)){setStatus('「位置なしでSTART保存」は新規STARTでのみ使えます。',true);return;}
+  if(!draft&&!noPos&&!none){setStatus('先にコート図または画面ショットをクリックしてください。',true);return;}
+  const v=vals(), pix=(draft&&draft.pix)||{source:'court',method:'diagram'};
+  const pos=(draft&&!noPos&&!none)?{x:draft.x,y:draft.y}:null;
+  if(editRow){
+    if(!current||current.id!==editRow){setStatus('編集対象の行を読み込んでください。',true);return;}
+    if(!confirm('id '+editRow+' の '+mode.toUpperCase()+' を上書きします。\n旧: '+areaTxt(current[mode])+'\n新: '+(none?'none（該当なし）':areaTxt(draft))+'\nよろしいですか？'))return;
+    const r=await post('/set_pos',{id:editRow,position_type:mode,position:pos,position_none:none,fields:curF,pix});
+    if(!r.ok){setStatus('エラー: '+r.error,true);return;}
+    current=r.current; curF={...current.fields}; renderCurrent(); draft=null; redrawMarkers(); afterConfirmImage();
+    await reloadState(false); renderDetail();
+    setStatus('id '+editRow+' の '+mode.toUpperCase()+' を上書きしました。\n旧: '+areaTxt(r.before)+'\n新: '+areaTxt(r.current[mode]));
+    return;
+  }
+  if(mode==='start'){
+    if(!v.match_id||!v.set||!v.rally_seq||!v.timestamp||v.score_us===''||v.score_them===''){setStatus('STARTでは match_id / set / score / rally_seq / timestamp が必要です。',true);return;}
+    const last=lastRally(), rs=Number(v.rally_seq);
+    if(rs!==last&&rs!==last+1&&!confirm('rally_seq='+rs+' は最終行('+last+')の「同じ」でも「次」でもありません。このまま保存しますか？'))return;
+  }
+  if(mode!=='start'&&!current){setStatus('先にSTARTを確定してください。',true);return;}
+  try{
+    const payload=mode==='start'?{...v,position_type:'start',position:pos,no_position:noPos,fields:newF,pix}
+                                :{position_type:mode,position:pos,position_none:none,current_id:current.id,fields:curF,pix};
+    const r=await post('/confirm',payload);
+    if(!r.ok){setStatus('エラー: '+r.error,true);return;}
+    current=r.current; curF={...current.fields}; renderCurrent();
+    const cp=r.current[mode];
+    if(cp&&cp.x!=null) savedPositions[mode]={x:Number(cp.x),y:Number(cp.y)};
+    draft=null; afterConfirmImage();
+    let msg=mode.toUpperCase()+'を保存しました。id '+current.id+'。 '+(noPos?'位置なし（review_flag=uncertain）':areaTxt(cp));
+    if(r.warnings&&r.warnings.length)msg+='\n⚠ 要確認: '+r.warnings.join('\n⚠ 要確認: ');
+    if(mode==='start'){
+      resetNew();
+      $('timestamp').value=''; $('tsPreview').textContent='';
+      clearSavedPositions();
+      if(cp&&cp.x!=null) savedPositions.start={x:Number(cp.x),y:Number(cp.y)};
+      drawAllSavedMarkers();
+      setMode('touch');
+    }
+    redrawMarkers(); renderDetail();
+    await reloadState(false);
+    const miss=missingReq(current);
+    setStatus(msg+(mode==='start'?'\n次は TOUCH/LAND（対象選手が触れていない場合は「none で確定」）、または新しいSTARTへ。詳細項目は右の詳細入力で追記できます。':'')+(miss.length&&mode!=='start'?'\n未入力(◎): '+miss.join(', '):''));
+  }catch(err){setStatus('保存に失敗: '+err,true);}
+}
+async function saveFields(){
+  if(!current){setStatus('編集中レコードがありません。',true);return;}
+  const v=vals();
+  const r=await post('/update_fields',{current_id:current.id,fields:curF,score_us:v.score_us,score_them:v.score_them});
+  if(!r.ok){setStatus('エラー: '+r.error,true);return;}
+  current=r.current; curF={...current.fields}; renderCurrent(); renderDetail(); await reloadState(false);
+  setStatus('id '+current.id+' の詳細項目とscoreを更新しました（scoreは左フォームの値）。');
+}
+async function cancelRecord(){
+  if(!current){setStatus('取消する編集中レコードがありません。',true);return;}
+  if(!confirm('id '+current.id+' の行を削除します。よろしいですか？'))return;
+  const r=await post('/cancel',{id:current.id});
+  if(!r.ok){setStatus('取消エラー: '+r.error,true);return;}
+  restoreScores(); current=null; curF={}; draft=null; editRow=null; $('editBanner').style.display='none'; renderCurrent(); clearSavedPositions();
+  await reloadState(false); setMode('start');
+  setStatus('STARTで作成したレコードをクリアしました。');
+}
+function clearDraft(){draft=null;twoPts=[];redrawMarkers();render();setStatus('クリック候補を消去しました。');}
+
+// ---- 既存行の確認・修正 ----
+async function loadRow(){
+  const n=Number($('editRow').value);
+  if(!n){setStatus('id を入力してください。',true);return;}
+  await openRow(n);
+}
+async function openRow(n){
+  const r=await post('/load_row',{id:n});
+  if(!r.ok){setStatus('読込エラー: '+r.error,true);return;}
+  current=r.current; curF={...current.fields}; editRow=n; enterEditScores(); $('editRow').value=n; $('editBanner').style.display='block'; $('rowCand').innerHTML='';
+  renderCurrent(); restoreSavedPositionsFromCurrent(); renderDetail();
+  setStatus('id '+n+'（'+current.action_type+'）を編集対象にしました。位置モード(S/T/L)を選び、座標を取得して確定すると該当の位置のみ上書きします。詳細項目は右の詳細入力で編集し「反映」または確定(Enter)で保存します。');
+}
+function endEdit(){restoreScores();editRow=null;current=null;curF={};draft=null;$('editBanner').style.display='none';renderCurrent();clearSavedPositions();redrawMarkers();renderDetail();setStatus('編集を終了しました。');}
+async function searchRows(){
+  const m=$('match_id').value.trim(), rs=$('rally_seq').value;
+  if(!m||!rs){setStatus('match_id と rally_seq を入力してください。',true);return;}
+  const r=await post('/find_rows',{match_id:m,rally_seq:rs});
+  if(!r.ok){setStatus('検索エラー: '+r.error,true);return;}
+  $('rowCand').innerHTML=r.rows.length?('<table class="recent"><tr><th>id</th><th>act</th><th>time</th><th>spk</th><th>S/T/L zone</th></tr>'+r.rows.map(q=>'<tr class="pick" onclick="openRow('+q.id+')"><td>'+q.id+'</td><td>'+(q.action_type??'')+'</td><td>'+q.timestamp+'</td><td>'+(q.spiker??'')+'</td><td>'+(q.start_zone??'-')+'/'+(q.touch_zone??'-')+'/'+(q.land_zone??'-')+'</td></tr>').join('')+'</table>'):'<div class="small">該当なし（同一ラリーに複数行ある場合は一覧から行を選択）</div>';
+}
+
+// ================= 画面ショット（画像モード） =================
+let img=null, imgW=0, imgH=0, crop={y0:0,y1:0}, scale=1;
+let twoPts=[], calib=null, overlay=null, manual={on:false,sel:null,pts:{}}, sampleMode=null, pointsMeta=[], profiles={};
+let sample={free:null,center:null}, fullCanvas=null;
+let calibRequestId=0, overlayRequestId=0;
+const cv=$('imgCanvas'), ctx=cv.getContext('2d'), lp=$('loupe'), lctx=lp.getContext('2d');
+function curSide(){return document.querySelector('input[name=side]:checked').value;}
+const KCOL={court:['#ff3b3b',2],zone:['#ffe400',1.2],sub:['rgba(255,255,160,.55)',.7],out1:['#00e5ff',1.2,[6,4]],out3:['#00e5ff',1,[2,4]],opp:['rgba(255,255,255,.7)',1],net:['#ff4dff',2]};
+
+async function initProfiles(){
+  const r=await fetch('/profiles').then(x=>x.json());
+  profiles=r.profiles||{}; pointsMeta=r.points||[];
+  $('profile').innerHTML=Object.entries(profiles).map(([k,v])=>`<option value="${k}">${v.label||k}</option>`).join('');
+}
+function loadBlob(blob){
+  const url=URL.createObjectURL(blob), im=new Image();
+  im.onload=()=>{
+    calibRequestId++; overlayRequestId++;
+    img=im; imgW=im.naturalWidth; imgH=im.naturalHeight;
+    fullCanvas=document.createElement('canvas'); fullCanvas.width=imgW; fullCanvas.height=imgH;
+    fullCanvas.getContext('2d',{willReadFrequently:true}).drawImage(im,0,0);
+    URL.revokeObjectURL(url);
+    contentBounds(); calib=null; overlay=null; manual.pts={}; manual.sel=null; twoPts=[]; draft=null; redrawMarkers();
+    setCalibText('画像を読み込みました（'+imgW+'×'+imgH+'）。','');
+    render(); renderManual();
+    if($('chkAuto').checked) runAutoCalib();
+  };
+  im.src=url;
+}
+function contentBounds(){
+  const d=fullCanvas.getContext('2d').getImageData(0,0,imgW,imgH).data; let y0=0,y1=imgH-1;
+  const rowOn=y=>{for(let x=0;x<imgW;x+=8){const i=(y*imgW+x)*4;if(d[i]+d[i+1]+d[i+2]>60)return true;}return false;};
+  while(y0<imgH-1&&!rowOn(y0))y0++; while(y1>y0&&!rowOn(y1))y1--;
+  crop={y0,y1};
+}
+function clearImage(){calibRequestId++;overlayRequestId++;twoPts=[];img=null;fullCanvas=null;calib=null;overlay=null;manual.pts={};manual.sel=null;render();renderManual();setCalibText('画像未読込','');}
+function afterConfirmImage(){if($('chkDiscard').checked&&img)clearImage();}
+document.addEventListener('paste',e=>{
+  const items=(e.clipboardData&&e.clipboardData.items)||[];
+  for(const it of items){if(it.type.startsWith('image/')){loadBlob(it.getAsFile());e.preventDefault();return;}}
+});
+$('fileIn').addEventListener('change',e=>{if(e.target.files[0])loadBlob(e.target.files[0]);e.target.value='';});
+['dragover','drop'].forEach(ev=>$('dropZone').addEventListener(ev,e=>{
+  e.preventDefault(); if(ev==='drop'&&e.dataTransfer.files[0])loadBlob(e.dataTransfer.files[0]);}));
+
+function setCalibText(t,cls){const e=$('calib');e.textContent=t;e.className='calib '+(cls||'');}
+function gradeTxt(g){return {good:'良好',warn:'要確認（誤差大）',nocheck:'検証不可（冗長点なし）',bad:'不良'}[g]||g;}
+async function runAutoCalib(){
+  if(!img){setCalibText('先に画面ショットを貼付してください。','bad');return;}
+  const prof=$('profile').value, requestId=++calibRequestId, sourceImage=img;
+  setCalibText('自動検出中…','');
+  const r=await post('/calib_auto',{image:fullCanvas.toDataURL('image/png'),profile:prof}).catch(e=>({ok:false,error:String(e)}));
+  if(requestId!==calibRequestId||img!==sourceImage)return;
+  if(!r.ok){setCalibText('自動検出に失敗: '+r.error+'\n→「手動基準点」で指定してください。','bad');return;}
+  applyCalib(r,prof);
+}
+function applyCalib(r,prof){
+  overlay=null;
+  calib={H:r.H,rms:r.rms,grade:r.grade,points:r.points,source:r.source,note:r.note,profile:prof||$('profile').value,lens:r.lens,k_est:r.k_est,k_source:r.k_source};
+  const res=r.points.map(p=>p.name.replace('×','/')+': '+p.res+'px').join('  ');
+  setCalibText('校正OK（'+(r.source==='auto'?'自動':'手動')+'）: '+r.note+'\n再投影誤差 rms '+r.rms+'px ['+gradeTxt(r.grade)+']\n'+res+'\nレンズ歪み k='+r.lens.k+(r.k_source==='profile'?'（会場プロファイル値）':r.k_source==='estimated'?'（このフレームから推定）':'（補正なし）')+(r.k_est!=null?' / このフレームの推定値 '+r.k_est:'')+'\n※重ね描きのラインとゾーン番号を目視で確認してください。',r.grade==='good'?'good':(r.grade==='bad'?'bad':'warn'));
+  const pk=(profiles[calib.profile]||{}).lens_k, bk=$('bSaveK');
+  if(r.k_est!=null&&(pk==null||Math.abs(Number(pk)-r.k_est)>=0.0001)){bk.style.display='';bk.textContent='推定 k='+r.k_est+' を会場プロファイルの既定値に保存';}else bk.style.display='none';
+  render(); fetchOverlay(); renderManual();
+}
+async function saveLensK(){
+  const r=await post('/profile_lens',{profile:calib.profile,k:calib.k_est});
+  if(!r.ok){setStatus('保存エラー: '+r.error,true);return;}
+  profiles=r.profiles; $('bSaveK').style.display='none'; setStatus('レンズ歪み k を会場プロファイルの既定値に保存しました（フレームから推定できない場合に適用）。');
+}
+async function fetchOverlay(){
+  const requestId=++overlayRequestId;
+  if(!calib){overlay=null;render();return;}
+  const targetCalib=calib, side=curSide(), sub=$('chkSub').checked;
+  const r=await post('/overlay',{H:targetCalib.H,side,sub,lens:targetCalib.lens});
+  if(requestId!==overlayRequestId||calib!==targetCalib||curSide()!==side||$('chkSub').checked!==sub)return;
+  overlay=r.ok?r:null; render();
+}
+async function onSide(){
+  await fetchOverlay();
+  if(draft&&draft.pix&&draft.pix.source==='image')await pickPixel(draft.pix.px,draft.pix.py);
+}
+
+// ---- 手動基準点 ----
+function toggleManual(){
+  manual.on=!manual.on; $('bManual').classList.toggle('active',manual.on); $('manualBox').style.display=manual.on?'block':'none';
+  if(manual.on&&calib&&!Object.keys(manual.pts).length){calib.points.forEach(p=>manual.pts[p.name]={px:p.px,py:p.py});}
+  renderManual(); render();
+}
+function renderManual(){
+  const box=$('ptList'); if(!box)return;
+  box.innerHTML=pointsMeta.map(m=>{
+    const p=manual.pts[m.name], cls=(p?'set ':'')+(manual.sel===m.name?'sel':'');
+    return `<button class="${cls}" onclick="selPoint('${m.name}')">${m.label}${p?'  ('+Math.round(p.px)+','+Math.round(p.py)+')':''}</button><button onclick="delPoint('${m.name}')">×</button>`;
+  }).join('');
+}
+function selPoint(n){manual.sel=n;renderManual();}
+function delPoint(n){delete manual.pts[n];renderManual();render();manualCalib();}
+async function manualCalib(){
+  const pts=Object.entries(manual.pts).map(([name,p])=>({name,px:p.px,py:p.py}));
+  const far=pts.filter(p=>p.name.endsWith('far')).length, near=pts.filter(p=>p.name.endsWith('near')).length;
+  if(pts.length<4||far<2||near<2)return;
+  const requestId=++calibRequestId, sourceImage=img;
+  const r=await post('/calib_manual',{points:pts,profile:$('profile').value,center:[imgW/2,(crop.y0+crop.y1)/2]});
+  if(requestId!==calibRequestId||img!==sourceImage)return;
+  if(!r.ok){setCalibText('手動校正エラー: '+r.error,'bad');return;}
+  applyCalib(r);
+}
+function nextUnset(){const m=pointsMeta.find(m=>!manual.pts[m.name]);return m?m.name:null;}
+
+// ---- 色サンプル/プロファイル ----
+function startSample(k){if(!img){setStatus('先に画像を貼付してください。',true);return;}sampleMode=k;setStatus((k==='free'?'フリーゾーン（コート外側の色帯）':'中央エリア（アタックライン間の色）')+'をクリックしてください。');}
+function takeSample(px,py){
+  const d=fullCanvas.getContext('2d').getImageData(Math.max(0,px-2),Math.max(0,py-2),5,5).data; let r=0,g=0,b=0,n=0;
+  for(let i=0;i<d.length;i+=4){r+=d[i];g+=d[i+1];b+=d[i+2];n++;}
+  const c=[Math.round(r/n),Math.round(g/n),Math.round(b/n)]; sample[sampleMode]=c;
+  const sw=sampleMode==='free'?'swFree':'swCenter', tx=sampleMode==='free'?'txtFree':'txtCenter';
+  $(sw).style.background='rgb('+c.join(',')+')'; $(tx).textContent=c.join(','); sampleMode=null;
+  setStatus('色を採取しました: '+c.join(',')+'。プロファイル名を入れて保存してください。');
+}
+async function saveProfile(){
+  if(!sample.free){setStatus('フリーゾーン色を採取してください。',true);return;}
+  const r=await post('/profile_save',{name:$('profName').value,free_rgb:sample.free,center_rgb:sample.center});
+  if(!r.ok){setStatus('保存エラー: '+r.error,true);return;}
+  await initProfiles(); setStatus('プロファイルを保存しました。会場リストから選択して「自動検出」を実行してください。');
+}
+async function saveSettings(){
+  const r=await post('/settings',{ext_level1_max_m:Number($('ext1').value),ext_level2_max_m:Number($('ext2').value)});
+  if(!r.ok){setStatus('保存エラー: '+r.error,true);return;}
+  setStatus('ext閾値を保存しました: level1≦'+r.settings.ext_level1_max_m+'m, level2≦'+r.settings.ext_level2_max_m+'m（以後の判定に適用。過去データは再計算スクリプトで更新）');
+}
+
+// ---- 描画 ----
+function curScale(){
+  const z=$('zoomSel').value; if(z!=='fit')return Number(z);
+  return Math.min(1.2,Math.max(0.3,($('canvasWrap').clientWidth-4)/imgW));
+}
+function render(){
+  if(!img){cv.width=10;cv.height=10;ctx.clearRect(0,0,10,10);return;}
+  scale=curScale(); const h=crop.y1-crop.y0+1;
+  cv.width=Math.round(imgW*scale); cv.height=Math.round(h*scale);
+  ctx.drawImage(img,0,crop.y0,imgW,h,0,0,cv.width,cv.height);
+  const T=(px,py)=>[px*scale,(py-crop.y0)*scale];
+  if(overlay){
+    overlay.lines.forEach(l=>{
+      const k=KCOL[l.kind]||['#fff',1]; ctx.strokeStyle=k[0]; ctx.lineWidth=k[1]; ctx.setLineDash(k[2]||[]);
+      ctx.beginPath(); l.pts.forEach((q,i)=>{const a=T(q[0],q[1]); if(i===0)ctx.moveTo(a[0],a[1]); else ctx.lineTo(a[0],a[1]);}); ctx.stroke();
+    });
+    ctx.setLineDash([]); ctx.textAlign='center'; ctx.textBaseline='middle';
+    overlay.labels.forEach(lb=>{
+      const [x,y]=T(lb.px,lb.py);
+      if(lb.sub===1&&false)return;
+      if(lb.sub===5){ctx.font='bold '+Math.max(12,16*scale/0.7)+'px sans-serif';ctx.lineWidth=3;ctx.strokeStyle='rgba(0,0,0,.7)';ctx.fillStyle='#fff';ctx.strokeText('Z'+lb.zone,x,y);ctx.fillText('Z'+lb.zone,x,y);}
+      else if($('chkSub').checked){ctx.font=Math.max(8,9*scale/0.7)+'px sans-serif';ctx.fillStyle='rgba(255,255,255,.85)';ctx.fillText(lb.sub,x,y);}
+    });
+  }
+  const dot=(px,py,col,r)=>{const [x,y]=T(px,py);ctx.strokeStyle=col;ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.stroke();};
+  if(manual.on)Object.values(manual.pts).forEach(p=>dot(p.px,p.py,'#ff8800',6));
+  else if(calib)calib.points.forEach(p=>dot(p.px,p.py,'#00ff7f',4));
+  const cross=(px,py,col,r)=>{const [x,y]=T(px,py);ctx.strokeStyle=col;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x-r,y);ctx.lineTo(x+r,y);ctx.moveTo(x,y-r);ctx.lineTo(x,y+r);ctx.stroke();};
+  twoPts.forEach(p=>cross(p.px,p.py,'#2a7fff',8));
+  if(draft&&draft.pix&&draft.pix.source==='image'){
+    if(draft.pix.method==='two_point'){cross(draft.pix.px1,draft.pix.py1,'#2a7fff',8);cross(draft.pix.px2,draft.pix.py2,'#2a7fff',8);}
+    cross(draft.pix.px,draft.pix.py,'#ff2020',14);
+    const [x,y]=T(draft.pix.px,draft.pix.py); ctx.beginPath(); ctx.arc(x,y,6,0,7); ctx.stroke();
+  }
+}
+window.addEventListener('resize',()=>render());
+
+function evPix(e){
+  const r=cv.getBoundingClientRect();
+  return [(e.clientX-r.left)/scale,(e.clientY-r.top)/scale+crop.y0];
+}
+cv.addEventListener('mousemove',e=>{
+  if(!img)return; const [px,py]=evPix(e); lctx.imageSmoothingEnabled=false; lctx.fillStyle='#000';lctx.fillRect(0,0,170,170);
+  lctx.drawImage(img,px-17,py-17,34,34,0,0,170,170);
+  lctx.strokeStyle='#f33';lctx.lineWidth=1;lctx.beginPath();lctx.moveTo(85,0);lctx.lineTo(85,170);lctx.moveTo(0,85);lctx.lineTo(170,85);lctx.stroke();
+  $('loupeInfo').textContent='px: '+px.toFixed(1)+', '+py.toFixed(1);
+});
+cv.addEventListener('click',async e=>{
+  if(!img)return; const [px,py]=evPix(e);
+  if(sampleMode){takeSample(Math.round(px),Math.round(py));return;}
+  if(manual.on){
+    const n=manual.sel||nextUnset(); if(!n){setStatus('基準点を選択してください。',true);return;}
+    manual.pts[n]={px,py}; manual.sel=null; const nx=nextUnset(); manual.sel=nx; renderManual(); render(); await manualCalib(); return;
+  }
+  if(e.shiftKey||$('chk2pt').checked){await pickTwo(px,py);return;}
+  twoPts=[]; await pickPixel(px,py);
+});
+async function pickTwo(px,py){
+  if(!calib){setStatus('先に校正（自動検出または手動基準点）を行ってください。',true);return;}
+  const r=await post('/pix2court',{H:calib.H,side:curSide(),px,py,lens:calib.lens});
+  if(!r.ok){setStatus('座標変換に失敗: '+r.error,true);return;}
+  twoPts.push({px,py,x:r.x,y:r.y,sens:r.sens});
+  if(twoPts.length<2){render();setStatus('両足の1点目を記録しました。2点目を続けてクリックしてください（中点を位置として使います）。');return;}
+  const [a,b]=twoPts; twoPts=[];
+  const x=(a.x+b.x)/2, y=(a.y+b.y)/2;   // 中点は床の座標上で計算
+  const c=await post('/classify',{x,y});
+  const eye=(draft&&draft.pix&&draft.pix.method==='single')?{eye_x:draft.x,eye_y:draft.y}:{};
+  const sens={h_cm:+((a.sens.h_cm+b.sens.h_cm)/2).toFixed(1),v_cm:+((a.sens.v_cm+b.sens.v_cm)/2).toFixed(1)};
+  const pix={source:'image',method:'two_point',px:+((a.px+b.px)/2).toFixed(1),py:+((a.py+b.py)/2).toFixed(1),px1:+a.px.toFixed(1),py1:+a.py.toFixed(1),px2:+b.px.toFixed(1),py2:+b.py.toFixed(1),...eye,
+             img_w:imgW,img_h:imgH,side:curSide(),profile:calib.profile,rms:calib.rms,lens:calib.lens,H:calib.H,refs:calib.points.map(p=>({n:p.name,px:+p.px.toFixed(1),py:+p.py.toFixed(1)}))};
+  draft={x,y,zone:c.zone,sub:c.sub,area:c.area,ext:c.ext,dist_m:c.dist_m,pix,sens};
+  redrawMarkers(); render(); showDraftStatus(eye.eye_x!==undefined?'（直前の1クリックとの差も記録されます）':'');
+}
+async function pickPixel(px,py){
+  if(!calib){setStatus('先に校正（自動検出または手動基準点）を行ってください。',true);return;}
+  const r=await post('/pix2court',{H:calib.H,side:curSide(),px,py,lens:calib.lens});
+  if(!r.ok){setStatus('座標変換に失敗: '+r.error,true);return;}
+  const pix={source:'image',method:'single',px:+px.toFixed(1),py:+py.toFixed(1),img_w:imgW,img_h:imgH,side:curSide(),profile:calib.profile,rms:calib.rms,lens:calib.lens,H:calib.H,
+             refs:calib.points.map(p=>({n:p.name,px:+p.px.toFixed(1),py:+p.py.toFixed(1)})),sens:r.sens};
+  draft={x:r.x,y:r.y,zone:r.zone,sub:r.sub,area:r.area,ext:r.ext,dist_m:r.dist_m,pix,sens:r.sens};
+  redrawMarkers(); render(); showDraftStatus();
+}
+
+// ---- ショートカット ----
+document.addEventListener('keydown',e=>{
+  if(e.ctrlKey||e.metaKey||e.altKey)return;
+  const tag=(document.activeElement&&document.activeElement.tagName)||'';
+  const typing=['INPUT','SELECT','TEXTAREA'].includes(tag);
+  if(e.key==='Escape'){clearDraft();return;}
+  if(e.key==='Enter'&&!typing){confirmPosition();return;}
+  if(typing)return;
+  if(e.key.startsWith('Arrow')&&draft&&draft.pix&&draft.pix.source==='image'&&draft.pix.method==='single'){
+    e.preventDefault(); const d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
+    pickPixel(draft.pix.px+d[0],draft.pix.py+d[1]); return;
+  }
+  const k=e.key.toLowerCase();
+  const map={s:()=>setMode('start'),t:()=>setMode('touch'),l:()=>setMode('land'),n:rallyNext,p:rallySame};
+  if(map[k]){map[k]();return;}
+  const at=ftype();
+  for(const f of MATRIX.fields){
+    if(!f.keys)continue; const r=f.rules[at]||'-'; if(r!=='R'&&r!=='O')continue;
+    const i=f.keys.split(' ').indexOf(k); if(i>=0){setF(f.name,f.values[i]);return;}
+  }
+});
+
+(async()=>{
+  await buildCourt();
+  MATRIX=await fetch('/matrix').then(r=>r.json());
+  $('action').innerHTML=MATRIX.types.map(t=>'<option value="'+t.name+'">'+t.label+'</option>').join('');
+  $('action').value='cover'; resetNew();
+  $('basisList').innerHTML=MATRIX.position_basis.map(s=>'<div>'+esc(s)+'</div>').join('');
+  setMode('start'); await initProfiles(); await reloadState(true); renderManual(); renderDetail();
+})();
+</script>
+</body>
+</html>

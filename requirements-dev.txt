@@ -1,0 +1,4 @@
+# テストに必要な依存。CI もこのファイルを読む。
+-r requirements.txt
+pytest>=9.2,<10
+playwright>=1.65,<2
